@@ -1,34 +1,49 @@
-#!/usr/bin/env python
-# license removed for brevity
-import rospy
+#!/usr/bin/env python3
 import math
-from ntbd_msgs.msg import Motors_Array
+
+import rclpy
 from geometry_msgs.msg import Point
+from rclpy.node import Node
 
-#Arm parameters
-L0 = 50
-L1 = 35
-L2 = 150
-L3 = 150
+from eezybotarm.msg import MotorsArray
 
-pub = rospy.Publisher('actual_position', Point, queue_size=10)
+L0 = 50.0
+L1 = 35.0
+L2 = 150.0
+L3 = 150.0
 
-def callback(joints):
-    # Desired joints in radians:
-    angles = [joint*math.pi/180 for joint in joints.data]    # Desired position,cylindrical coordinates
-    #r = L2*math.cos(angles[1])+L3*math.cos(angles[2]-angles[1]+math.pi/2-math.pi+angles[1]) 
-    r = L2*math.cos(math.pi - angles[1]) + L3*math.cos(angles[2]-math.pi/2) 
-    # Resulting position:
-    x = r*math.cos((angles[0]-math.pi/2)/2)
-    y = r*math.sin((angles[0]-math.pi/2)/2)
-    L = L0+L1
-    z = L2*math.sin(math.pi - angles[1]) + L3*math.sin(angles[2]-math.pi/2) + L
-    pub.publish(x,y,z)
 
-def listener():
-    rospy.init_node('FK', anonymous=True)
-    rospy.Subscriber("motors", Motors_Array, callback)
-    rospy.spin()
+class FkNode(Node):
+    def __init__(self):
+        super().__init__("fk")
+        self.publisher = self.create_publisher(Point, "actual_position", 10)
+        self.create_subscription(MotorsArray, "motors", self.callback, 10)
 
-if __name__ == '__main__':
-    listener()
+    def callback(self, joints):
+        if len(joints.data) < 3:
+            return
+
+        angles = [math.radians(joint) for joint in joints.data]
+        r = (L2 * math.cos(math.pi - angles[1])) + (L3 * math.cos(angles[2] - (math.pi / 2.0)))
+
+        x = r * math.cos((angles[0] - (math.pi / 2.0)) / 2.0)
+        y = r * math.sin((angles[0] - (math.pi / 2.0)) / 2.0)
+        z = (L2 * math.sin(math.pi - angles[1])) + (L3 * math.sin(angles[2] - (math.pi / 2.0))) + (L0 + L1)
+
+        msg = Point()
+        msg.x = x
+        msg.y = y
+        msg.z = z
+        self.publisher.publish(msg)
+
+
+def main():
+    rclpy.init()
+    node = FkNode()
+    rclpy.spin(node)
+    node.destroy_node()
+    rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+from typing import List
+
+import rclpy
+from geometry_msgs.msg import Point
+from rclpy.node import Node
+
+
+class PositionLimiter(Node):
+    def __init__(self):
+        super().__init__("position_limiter")
+        self.declare_parameter("position_llim", [100.0, -100.0, 100.0])
+        self.declare_parameter("position_ulim", [250.0, 100.0, 250.0])
+
+        self.llim = [float(v) for v in self.get_parameter("position_llim").value]
+        self.ulim = [float(v) for v in self.get_parameter("position_ulim").value]
+
+        self.pub = self.create_publisher(Point, "desired_position", 10)
+        self.create_subscription(Point, "desired_position_raw", self.callback, 10)
+
+    def _clamp(self, values: List[float]) -> List[float]:
+        return [max(self.llim[i], min(self.ulim[i], values[i])) for i in range(3)]
+
+    def callback(self, msg: Point):
+        clamped = self._clamp([msg.x, msg.y, msg.z])
+        out = Point()
+        out.x, out.y, out.z = clamped
+        self.pub.publish(out)
+
+
+def main():
+    rclpy.init()
+    node = PositionLimiter()
+    rclpy.spin(node)
+    node.destroy_node()
+    rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    main()

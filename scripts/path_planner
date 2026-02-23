@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+
+import rclpy
+from geometry_msgs.msg import Point
+from rclpy.node import Node
+
+
+class PathPlanner(Node):
+    def __init__(self):
+        super().__init__("path_planner")
+        self.pub = self.create_publisher(Point, "desired_position_raw", 10)
+        self.create_subscription(Point, "target_position", self.callback, 10)
+
+    def callback(self, msg: Point):
+        # Minimal planner: pass-through target to desired_position_raw.
+        self.pub.publish(msg)
+
+
+def main():
+    rclpy.init()
+    node = PathPlanner()
+    rclpy.spin(node)
+    node.destroy_node()
+    rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    main()

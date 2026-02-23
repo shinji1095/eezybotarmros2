@@ -1,30 +1,41 @@
-#!/usr/bin/env python
-# license removed for brevity
-import rospy
-from ntbd_msgs.msg import Motors_Array
+#!/usr/bin/env python3
+import rclpy
+from rclpy.node import Node
 from std_msgs.msg import String
 
-pub = rospy.Publisher('motors_nolim', Motors_Array, queue_size=10)
-global gripper
-gripper = 90
+from eezybotarm.msg import MotorsArray
 
-def callback_grip(value):
-    global gripper
-    if value.data == 'closed':
-        gripper = 25;
-    if value.data == 'open':
-        gripper = 100;
 
-def callback_motors(motors_val):
-    motors_val_nolim = [motors_val.data[0], motors_val.data[1], motors_val.data[2], gripper]
-#    motors_val_nolim = [motor_val for motor_val in motors_val.data, gripper]
-    pub.publish(motors_val_nolim)
+class MotorsValuesNode(Node):
+    def __init__(self):
+        super().__init__("motors_values")
+        self.gripper = 90.0
+        self.publisher = self.create_publisher(MotorsArray, "motors_nolim", 10)
+        self.create_subscription(String, "gripper_value", self.callback_grip, 10)
+        self.create_subscription(MotorsArray, "motors_nogripper", self.callback_motors, 10)
 
-def listener():
-    rospy.init_node('motors_values', anonymous=True)
-    rospy.Subscriber("gripper_value", String, callback_grip)
-    rospy.Subscriber("motors_nogripper", Motors_Array, callback_motors)
-    rospy.spin()
+    def callback_grip(self, value):
+        if value.data == "closed":
+            self.gripper = 25.0
+        elif value.data == "open":
+            self.gripper = 100.0
 
-if __name__ == '__main__':
-    listener()
+    def callback_motors(self, motors_val):
+        if len(motors_val.data) < 3:
+            return
+
+        msg = MotorsArray()
+        msg.data = [motors_val.data[0], motors_val.data[1], motors_val.data[2], self.gripper]
+        self.publisher.publish(msg)
+
+
+def main():
+    rclpy.init()
+    node = MotorsValuesNode()
+    rclpy.spin(node)
+    node.destroy_node()
+    rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    main()

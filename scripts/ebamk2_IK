@@ -1,55 +1,66 @@
-#!/usr/bin/env python
-# license removed for brevity
-import rospy
+#!/usr/bin/env python3
 import math
-from ntbd_msgs.msg import Motors_Array
-from geometry_msgs.msg import Point
 
-#Hipotenusa:
-def hipo(x,y):
-    return math.sqrt(x*x + y*y)
-#Cosines law:
-def lawOfCosines(a,b,c):
-    rate = (a*a + b*b - c*c) / (2 * a * b)
-    if abs(rate) > 1:
-        if max(rate,0) == 0:
-            rate = -1
-        if max(rate,0) == rate:
-            rate = 1
+import rclpy
+from geometry_msgs.msg import Point
+from rclpy.node import Node
+
+from eezybotarm.msg import MotorsArray
+
+L0 = 50.0
+L1 = 35.0
+L2 = 150.0
+L3 = 150.0
+
+
+def hipo(x, y):
+    return math.sqrt((x * x) + (y * y))
+
+
+def law_of_cosines(a, b, c):
+    denom = 2.0 * a * b
+    if denom == 0.0:
+        return 0.0
+    rate = ((a * a) + (b * b) - (c * c)) / denom
+    rate = max(-1.0, min(1.0, rate))
     return math.acos(rate)
 
-def deg(rad):
-    return rad * 180 / math.pi
 
-L0 = 50
-L1 = 35
-L2 = 150 
-L3 = 150 
+class IkNode(Node):
+    def __init__(self):
+        super().__init__("ik")
+        self.publisher = self.create_publisher(MotorsArray, "motors_nogripper", 10)
+        self.create_subscription(Point, "desired_position", self.callback, 10)
 
-pub = rospy.Publisher('motors_nogripper', Motors_Array, queue_size=10)
+    def callback(self, data):
+        l = L0 + L1
+        r = hipo(data.x, data.y)
+        zhat = data.z - l
+        rho = hipo(r, zhat)
 
-def callback(data):
-#Desired position,cartesian coordinates taken from Point message
-    cartP = {'xEE':data.x, 'yEE': data.y, 'zEE': data.z}
-#Desired position,cylindrical coordinates
-    L = L0+L1
-    cylP = {'theta': math.atan(cartP['yEE']/cartP['xEE']), 'r':hipo(cartP['xEE'], cartP['yEE']), 'zhat':cartP['zEE']-L}
-    zhat = cylP['zhat']
-    rho = hipo(cylP['r'], zhat)
-    global angles
-    M1 = 2*cylP['theta'] + math.pi/2
-    M2 = math.atan(zhat/cylP['r']) + lawOfCosines(L2,rho,L3)
-    M3 = M2 + lawOfCosines(L2,L3,rho) - math.pi/2
-#Physical adjustments
-    angles = [M1,math.pi - M2,M3]
-#Radians to Degrees conversion
-    angles = [deg(angle) for angle in angles]
-    pub.publish(angles)
+        theta = math.atan2(data.y, data.x)
+        m1 = (2.0 * theta) + (math.pi / 2.0)
+        m2 = math.atan2(zhat, r if r != 0.0 else 1e-9) + law_of_cosines(L2, rho, L3)
+        m3 = m2 + law_of_cosines(L2, L3, rho) - (math.pi / 2.0)
 
-def listener():
-    rospy.init_node('IK', anonymous=True)
-    rospy.Subscriber("desired_position", Point, callback)
-    rospy.spin()
+        angles_deg = [
+            math.degrees(m1),
+            math.degrees(math.pi - m2),
+            math.degrees(m3),
+        ]
 
-if __name__ == '__main__':
-    listener()
+        msg = MotorsArray()
+        msg.data = angles_deg
+        self.publisher.publish(msg)
+
+
+def main():
+    rclpy.init()
+    node = IkNode()
+    rclpy.spin(node)
+    node.destroy_node()
+    rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    main()

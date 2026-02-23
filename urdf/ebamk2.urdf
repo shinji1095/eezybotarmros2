@@ -12,7 +12,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://eezybotarm/meshes/ebamk2/base_link.STL" />
+          filename="package://eezybotarm/meshes/ebamk2/base_link.STL" scale="1 1 1" />
       </geometry>
       <material
         name="">
@@ -51,7 +51,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://eezybotarm/meshes/ebamk2/link_1.STL" />
+          filename="package://eezybotarm/meshes/ebamk2/link_1.STL" scale="1 1 1" />
       </geometry>
       <material
         name="">
@@ -90,7 +90,7 @@
         rpy="3.14159 0 0" />
       <geometry>
         <mesh
-          filename="package://eezybotarm/meshes/ebamk2/link_2.STL" />
+          filename="package://eezybotarm/meshes/ebamk2/link_2.STL" scale="1 1 1" />
       </geometry>
       <material
         name="">
@@ -129,7 +129,7 @@
         rpy="3.14159 0 0.1309" />
       <geometry>
         <mesh
-          filename="package://eezybotarm/meshes/ebamk2/link_3.STL" />
+          filename="package://eezybotarm/meshes/ebamk2/link_3.STL" scale="1 1 1" />
       </geometry>
       <material
         name="">
